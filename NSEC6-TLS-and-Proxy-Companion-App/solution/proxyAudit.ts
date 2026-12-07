@@ -2,7 +2,7 @@
 export interface ProxyConfig {
     tlsEnabled: boolean;
     redirectsHttpToHttps: boolean;
-    trustsForwardedHeaders: boolean;
+    forwardedHeaderPolicy: "ignore" | "trusted-proxies-only" | "any-peer";
     publicAppPort: number;
     internalAppPort: number;
     adminRoutePublic: boolean;
@@ -41,21 +41,19 @@ export function auditProxyConfig(config: ProxyConfig): AuditFinding[] {
         });
     }
 
-    // Require explicit handling for forwarded proxy headers
-    if (!config.trustsForwardedHeaders) {
+    if (config.forwardedHeaderPolicy === "any-peer") {
         findings.push({
-            severity: "medium",
-            message:
-                "Forwarded headers are not being handled explicitly, which can corrupt scheme or client-IP reasoning.",
+            severity: "high",
+            message: "Accept forwarded headers only from trusted proxies, or ignore them when they are unnecessary.",
         });
     }
 
-    // Keep public and internal ports separated in the model
+    // Flag a shared port for review in this single-listener model
     if (config.publicAppPort === config.internalAppPort) {
         findings.push({
             severity: "medium",
             message:
-                "The same port is being treated as both public and internal, which weakens exposure separation.",
+                "Public and internal ports match. Verify that the listener bindings and access policies keep the internal service private.",
         });
     }
 
@@ -72,7 +70,7 @@ export function auditProxyConfig(config: ProxyConfig): AuditFinding[] {
         findings.push({
             severity: "low",
             message:
-                "No obvious transport or proxy boundary issues were detected in this configuration.",
+                "No issues were found by these checks. Confirm listener bindings and proxy policy before exposing the service.",
         });
     }
 

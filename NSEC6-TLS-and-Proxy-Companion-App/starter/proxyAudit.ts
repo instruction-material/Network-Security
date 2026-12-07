@@ -1,7 +1,7 @@
 export interface ProxyConfig {
     tlsEnabled: boolean;
     redirectsHttpToHttps: boolean;
-    trustsForwardedHeaders: boolean;
+    forwardedHeaderPolicy: "ignore" | "trusted-proxies-only" | "any-peer";
     publicAppPort: number;
     internalAppPort: number;
     adminRoutePublic: boolean;
@@ -26,6 +26,9 @@ export function auditProxyConfig(config: ProxyConfig): AuditFinding[] {
             severity: "medium",
             message: "TODO: explain the downgrade and mixed-transport risk.",
         });
+
+    // TODO: Report unrestricted forwarded-header trust as high severity.
+    // TODO: Flag matching port numbers for review and add a clean result when appropriate.
 
     if (config.adminRoutePublic)
         findings.push({
