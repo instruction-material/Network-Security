@@ -24,4 +24,23 @@ Start with `method: "POST"`, `path: "/messages"`, `bodySize: 48`, `authenticated
 | Add `priority: "normal"` | Rejected with `payload` |
 | Set the authenticated ID to null | Rejected with `authenticatedUserId` |
 
-Use Node 24 or later. Run `node --test validationGateway.test.mjs` from this directory to check the worked reference and confirm which tasks the untouched starter leaves open. For independent verification of your own work, copy one test, import your implementation and change exactly one input. Submit the validator and a short decision table explaining the expected error field in each case.
+Use Node 24 or later. For an exported workspace, save this example as `check.mjs` beside `validationGateway.ts` and run `node check.mjs`.
+
+```js
+import { buildBoundaryDecision } from "./validationGateway.ts";
+
+const request = {
+    method: "POST",
+    path: "/messages",
+    bodySize: 48,
+    authenticatedUserId: "student-1",
+    payload: { channelId: "practice", message: "Hello" },
+};
+
+console.log(buildBoundaryDecision(request));
+console.log(buildBoundaryDecision({ ...request, bodySize: 8193 }));
+```
+
+The first output has `accepted: true` and an empty error list. The second has `accepted: false` and one `bodySize` error. Add an independent example that changes one input from the table. Submit the validator and a decision table explaining the expected error field in each case.
+
+If working in the full course repository, run `node --test validationGateway.test.mjs` from this project directory to check the reference and verify which tasks the untouched starter leaves open.
