@@ -7,7 +7,7 @@ export interface BoundaryRequest {
     path: string;
     bodySize: number;
     authenticatedUserId: string | null;
-    payload: Record<string, unknown>;
+    payload: unknown;
 }
 
 // Store one validation error for a request field
@@ -52,17 +52,38 @@ export function validateBoundaryRequest(
     }
 
     // Reject bodies larger than the configured limit
-    if (request.bodySize > MAX_BODY_SIZE) {
+    if (
+        !Number.isSafeInteger(request.bodySize) ||
+        request.bodySize < 0 ||
+        request.bodySize > MAX_BODY_SIZE
+    ) {
         errors.push({
             field: "bodySize",
-            message: "Request body exceeds the current limit.",
+            message: "Body size must be a whole number from 0 to 8192 bytes.",
+        });
+    }
+
+    const payload = request.payload;
+    if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
+        errors.push({
+            field: "payload",
+            message: "The payload must be an object.",
+        });
+        return errors;
+    }
+
+    const fields = payload as Record<string, unknown>;
+    if (Object.keys(fields).some(field => field !== "channelId" && field !== "message")) {
+        errors.push({
+            field: "payload",
+            message: "The payload contains an unsupported field.",
         });
     }
 
     // Require each field needed by the downstream handler
     for (const field of REQUIRED_FIELDS) {
         // Report missing payload fields individually
-        if (!(field in request.payload)) {
+        if (!(Object.hasOwn(fields, field))) {
             errors.push({
                 field,
                 message: "Required field is missing.",
@@ -72,8 +93,8 @@ export function validateBoundaryRequest(
 
     // Validate channel id only when the field is present
     if (
-        "channelId" in request.payload &&
-        !isNonEmptyString(request.payload.channelId)
+        Object.hasOwn(fields, "channelId") &&
+        !isNonEmptyString(fields.channelId)
     ) {
         errors.push({
             field: "channelId",
@@ -82,9 +103,9 @@ export function validateBoundaryRequest(
     }
 
     // Validate message type and length only when the field is present
-    if ("message" in request.payload) {
+    if (Object.hasOwn(fields, "message")) {
         // Reject empty or non-string messages
-        if (!isNonEmptyString(request.payload.message)) {
+        if (!isNonEmptyString(fields.message)) {
             errors.push({
                 field: "message",
                 message: "message must be a non-empty string.",
@@ -92,7 +113,7 @@ export function validateBoundaryRequest(
         }
         // Reject messages that exceed the configured length
         else if (
-            (request.payload.message as string).length > MAX_MESSAGE_LENGTH
+            (fields.message as string).length > MAX_MESSAGE_LENGTH
         ) {
             errors.push({
                 field: "message",
@@ -117,7 +138,7 @@ export function buildBoundaryDecision(
     const errors = validateBoundaryRequest(request);
 
     // Require authentication before accepting the request
-    if (request.authenticatedUserId === null) {
+    if (!isNonEmptyString(request.authenticatedUserId)) {
         errors.push({
             field: "authenticatedUserId",
             message: "An authenticated user is required.",
